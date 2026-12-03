@@ -123,6 +123,39 @@ constructor as bytes in the PEM format, or configure the key resolver as follows
                            key_id="my-key-id")
   requests.get(url, auth=auth, allow_redirects=False)
 
+Post-Quantum Cryptography Support
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+`NIST guidance <https://csrc.nist.gov/pubs/ir/8547/final>`_ recommends transitioning digital signature
+infrastructure to post-quantum algorithms such as `ML-DSA <https://csrc.nist.gov/pubs/fips/204/final>`_.
+With ``http-message-signatures`` 3.1.0 or later, you can sign a request with ML-DSA-65 and require the same
+algorithm when verifying it.
+
+.. code-block:: python
+
+  import requests
+  from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+  from http_message_signatures import MappingKeyResolver
+  from requests_http_signature import HTTPSignatureAuth, algorithms
+
+  key_id = "client-key"
+  private_key = MLDSA65PrivateKey.generate()
+  auth = HTTPSignatureAuth(
+      key_id=key_id,
+      signature_algorithm=algorithms.ML_DSA_65,
+      key_resolver=MappingKeyResolver(private_keys={key_id: private_key}, public_keys={}),
+  )
+  request = requests.Request("GET", "https://example.com/items", auth=auth).prepare()
+
+  result = HTTPSignatureAuth.verify(
+      request,
+      signature_algorithm=algorithms.ML_DSA_65,
+      key_resolver=MappingKeyResolver(public_keys={key_id: private_key.public_key()}, private_keys={}),
+  )
+  assert result.algorithm is algorithms.ML_DSA_65
+
+The HTTP signature algorithm identifiers and wire format are specified in
+`Post-Quantum Algorithms for HTTP Message Signatures <https://c2sp.org/httpsig-pq@v1.0.1>`_.
+
 Digest algorithms
 ~~~~~~~~~~~~~~~~~
 Digest generation and validation use the shared ``http_message_signatures.ContentDigest`` implementation.
